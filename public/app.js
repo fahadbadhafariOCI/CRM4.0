@@ -256,6 +256,8 @@ function App() {
   const [holisticSearch, setHolisticSearch] = useState('');
   const [holisticStageFilter, setHolisticStageFilter] = useState('ALL');
 
+  const [selectedAccountId, setSelectedAccountId] = useState(null);
+
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [formError, setFormError] = useState('');
@@ -417,7 +419,7 @@ function App() {
   const maxCov = Math.max(1, ...covArr.map((x) => x.count));
 
   /* ---- nav ---- */
-  const navItem = (key, label, icon) => html`<button onClick=${() => setRoute(key)} style=${navStyle(route === key)}>${Icon(icon)}${label}</button>`;
+  const navItem = (key, label, icon) => html`<button onClick=${() => { setRoute(key); setSelectedAccountId(null); }} style=${navStyle(route === key || (key === 'companies' && route === 'account-detail'))}>${Icon(icon)}${label}</button>`;
 
   /* ---- sub-views ---- */
   const dashboard = html`
@@ -487,9 +489,9 @@ function App() {
             <tbody>${filteredCompanies.map((co) => html`
               <tr style=${{ borderBottom: '1px solid #f1f5f9' }}>
                 <td style=${{ padding: '12px 16px', fontSize: '14px', fontWeight: 500, minWidth: '200px' }}>
-                  <div style=${{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div onClick=${() => { setSelectedAccountId(co.id); setRoute('account-detail'); }} style=${{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
                     <${Logo} name=${co.name} logoUrl=${co.logoUrl} />
-                    <span>${co.name}</span>
+                    <span style=${{ color: BRAND.c700, textDecoration: 'underline', textDecorationColor: 'transparent', transition: 'text-decoration-color .15s' }} onMouseEnter=${(e) => e.target.style.textDecorationColor = BRAND.c700} onMouseLeave=${(e) => e.target.style.textDecorationColor = 'transparent'}>${co.name}</span>
                   </div>
                 </td>
                 <td style=${{ padding: '12px 16px', fontSize: '14px', color: '#475569', whiteSpace: 'nowrap' }}>${co.sector}</td>
@@ -651,7 +653,82 @@ function App() {
       </div>
     </div>`;
 
-  const views = { dashboard, companies: companiesView, contacts: contactsView, analytics: analyticsView, holistic: holisticView };
+  const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
+  const accountStakeholders = contacts.filter((c) => c.companyId === selectedAccountId);
+
+  const priorityStyle = (p) => {
+    if (p === 'High') return pill('#fff1f2', '#be123c', '#fecdd3');
+    if (p === 'Medium') return pill('#fffbeb', '#b45309', '#fde68a');
+    return pill('#f1f5f9', '#334155', '#e2e8f0');
+  };
+
+  const accountDetailView = selectedAccount ? html`
+    <div>
+      <div style=${{ marginBottom: '24px' }}>
+        <button onClick=${() => { setSelectedAccountId(null); setRoute('companies'); }} style=${{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid #e2e8f0', background: '#fff', color: '#475569', cursor: 'pointer', borderRadius: '8px', padding: '7px 14px', fontSize: '13px', fontWeight: 500, marginBottom: '20px' }}>
+          ← Back to Accounts
+        </button>
+        <div style=${{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px' }}>
+          <div style=${{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <${Logo} name=${selectedAccount.name} logoUrl=${selectedAccount.logoUrl} size=${52} radius=${12} />
+            <div>
+              <h1 style=${{ fontSize: '22px', fontWeight: 600, margin: '0 0 4px', letterSpacing: '-0.02em' }}>${selectedAccount.name}</h1>
+              <div style=${{ fontSize: '14px', color: '#64748b' }}>${selectedAccount.sector || '—'}</div>
+            </div>
+          </div>
+          <div style=${{ display: 'flex', gap: '10px', flex: 'none' }}>
+            <button onClick=${() => openEditCompany(selectedAccount)} style=${{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid #e2e8f0', background: '#fff', color: '#475569', cursor: 'pointer', borderRadius: '8px', padding: '8px 14px', fontSize: '13px', fontWeight: 500 }}>Edit</button>
+            <button onClick=${() => { delAccount(selectedAccount); setSelectedAccountId(null); setRoute('companies'); }} style=${{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid #fecdd3', background: '#fff1f2', color: '#be123c', cursor: 'pointer', borderRadius: '8px', padding: '8px 14px', fontSize: '13px', fontWeight: 500 }}>Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <div style=${{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+        <div style=${{ ...card, padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <h2 style=${{ fontSize: '14px', fontWeight: 600, margin: 0, color: '#0f172a' }}>Account Details</h2>
+          <div style=${{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div>
+              <div style=${{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: '#94a3b8', marginBottom: '6px' }}>Product</div>
+              <span style=${productStyle(selectedAccount.product)}>${selectedAccount.product || '—'}</span>
+            </div>
+            <div>
+              <div style=${{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: '#94a3b8', marginBottom: '6px' }}>Priority</div>
+              <span style=${priorityStyle(selectedAccount.priority)}>${selectedAccount.priority || '—'}</span>
+            </div>
+          </div>
+          <div>
+            <div style=${{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: '#94a3b8', marginBottom: '6px' }}>Use Case</div>
+            <div style=${{ fontSize: '14px', color: '#334155', lineHeight: 1.6 }}>${selectedAccount.useCase || '—'}</div>
+          </div>
+          <div>
+            <div style=${{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: '#94a3b8', marginBottom: '6px' }}>Why It Fits</div>
+            <div style=${{ fontSize: '14px', color: '#334155', lineHeight: 1.6 }}>${selectedAccount.why || '—'}</div>
+          </div>
+        </div>
+
+        <div style=${{ ...card, overflow: 'hidden' }}>
+          <div style=${{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid #f1f5f9' }}>
+            <h2 style=${{ fontSize: '14px', fontWeight: 600, margin: 0 }}>Stakeholders <span style=${{ fontSize: '12px', fontWeight: 400, color: '#94a3b8', marginLeft: '6px' }}>${accountStakeholders.length}</span></h2>
+            <button onClick=${() => { setForm({ firstName: '', lastName: '', role: '', companyId: selectedAccountId }); setFormError(''); setModal({ type: 'contact', mode: 'create' }); }} style=${{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid #e2e8f0', cursor: 'pointer', borderRadius: '8px', padding: '6px 12px', fontSize: '13px', fontWeight: 500, background: '#fff', color: '#475569' }}>＋ Add</button>
+          </div>
+          ${accountStakeholders.length === 0
+            ? html`<div style=${{ padding: '32px 20px', textAlign: 'center', fontSize: '13px', color: '#94a3b8' }}>No stakeholders linked to this account yet.</div>`
+            : html`<div>${accountStakeholders.map((c) => html`
+              <div style=${{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '12px 20px', borderBottom: '1px solid #f1f5f9' }}>
+                <div>
+                  <div style=${{ fontSize: '14px', fontWeight: 500, color: '#0f172a' }}>${(c.firstName + ' ' + (c.lastName || '')).trim()}</div>
+                  <div style=${{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>${c.role || '—'}</div>
+                </div>
+                <div style=${{ display: 'flex', gap: '10px', flex: 'none' }}>
+                  <button onClick=${() => openEditContact(c)} style=${{ fontSize: '12px', fontWeight: 500, color: '#475569', background: 'none', border: 'none', cursor: 'pointer' }}>Edit</button>
+                  <button onClick=${() => delContact(c)} style=${{ fontSize: '12px', fontWeight: 500, color: '#e11d48', background: 'none', border: 'none', cursor: 'pointer' }}>Delete</button>
+                </div>
+              </div>`)}</div>`}
+        </div>
+      </div>
+    </div>` : html`<div style=${{ padding: '40px', textAlign: 'center', fontSize: '14px', color: '#94a3b8' }}>Account not found.</div>`;
+
+  const views = { dashboard, companies: companiesView, contacts: contactsView, analytics: analyticsView, holistic: holisticView, 'account-detail': accountDetailView };
 
   /* ---- modal ---- */
   const logoField = html`
